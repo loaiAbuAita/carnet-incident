@@ -1,0 +1,12 @@
+export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const aujourdhui = () => iso(new Date());
+export const enDate = (s) => { const [a, m, j] = s.split("-").map(Number); return new Date(a, m - 1, j); };
+const f = (o) => { const x = new Intl.DateTimeFormat("fr-FR", o); return (s) => x.format(enDate(s)); };
+export const longue = f({ weekday: "long", day: "numeric", month: "long", year: "numeric" });
+export const moyenne = f({ day: "numeric", month: "long", year: "numeric" });
+export const moisAnnee = f({ month: "long", year: "numeric" });
+export const jourCourt = f({ weekday: "short" });
+const plage = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+export const periode = (a, b) => plage.formatRange(enDate(a), enDate(b));
+export const chiffres = (s) => s.split("-").reverse().join("/");
+export const maj = (s) => s[0].toUpperCase() + s.slice(1);
