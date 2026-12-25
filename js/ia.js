@@ -27,47 +27,72 @@ const TITRE = `On te donne les titres des parties successives d'un même événe
 const schema = (...champs) => ({ type: "object", properties: Object.fromEntries(champs.map((c) => [c, { type: "string" }])), required: champs, additionalProperties: false });
 const COMPLET = schema("description", "titre");
 
-export class ErreurIA extends Error {}
+/** Erreur expliquée à l'utilisateur. « detail » est la réponse technique du service, sans clé ni identifiant de compte. */
+export class ErreurIA extends Error {
+  constructor(message, plus = {}) {
+    super(message);
+    Object.assign(this, plus);
+    this.detail = plus.detail && String(plus.detail).replace(/\b(gsk|sk|org)[_-][\w-]+/g, "…").slice(0, 300);
+  }
+}
 const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // ---------- Groq (API compatible OpenAI, appelée directement) ----------
 const GROQ = "https://api.groq.com/openai/v1";
+/** « try again in 1m12.5s », « 7.2s », « 450ms » -> millisecondes. */
+export function delai(message) {
+  const t = message.match(/try again in ((?:[\d.]+(?:ms|h|m|s))+)/)?.[1];
+  if (!t) return null;
+  const u = { h: 3600000, m: 60000, s: 1000, ms: 1 };
+  return [...t.matchAll(/([\d.]+)(ms|h|m|s)/g)].reduce((n, [, x, k]) => n + x * u[k], 0);
+}
 async function appelGroq(chemin, cle, corps) {
   let r;
   try {
     r = await fetch(GROQ + chemin, { method: corps ? "POST" : "GET", headers: { authorization: `Bearer ${cle}`, ...(corps && { "content-type": "application/json" }) }, body: corps && JSON.stringify(corps), signal: AbortSignal.timeout(90000) });
-  } catch { throw new ErreurIA("Pas de connexion à l'IA. Votre texte est gardé, réessayez plus tard."); }
+  } catch (e) { throw new ErreurIA("Pas de connexion à l'IA. Vérifiez Internet, puis réessayez.", { detail: `${e.name} : ${e.message}`, passager: true }); }
   const j = await r.json().catch(() => ({}));
   if (r.ok) return j;
-  const m = j.error?.message ?? "";
-  if (r.status === 401) throw new ErreurIA("La clé de l'IA est refusée. Vérifiez-la dans les réglages.");
-  if (r.status === 429) {
-    const [, min, s] = m.match(/try again in (?:(\d+)m)?(?:([\d.]+)s)?/) ?? [];
-    throw Object.assign(new ErreurIA("La limite gratuite de l'IA est atteinte. Votre texte est gardé, réessayez plus tard."), { attente: min || s ? (+(min ?? 0) * 60 + +(s ?? 0)) * 1000 : r.headers.get("retry-after") * 1000 });
-  }
-  if (r.status === 404) throw new ErreurIA("Ce modèle d'IA n'existe plus. L'application doit être mise à jour.");
-  if (r.status === 413) throw new ErreurIA("Le texte est trop long pour l'offre gratuite.");
-  throw Object.assign(new ErreurIA(`L'IA a renvoyé une erreur (${r.status}). Votre texte est gardé.`), { passager: r.status >= 500 || j.error?.code === "json_validate_failed" });
+  const m = j.error?.message ?? "", detail = `${r.status} ${j.error?.code ?? ""} ${m}`;
+  if (r.status === 401) throw new ErreurIA("La clé de l'IA est refusée. Vérifiez-la dans les réglages.", { detail, definitif: true });
+  if (r.status === 429) throw new ErreurIA("La limite gratuite de l'IA est atteinte. Réessayez plus tard.", { detail, attente: delai(m) ?? 20000 });
+  if (r.status === 403) throw new ErreurIA("Votre compte Groq n'autorise pas ce modèle d'IA.", { detail });
+  if (r.status === 404) throw new ErreurIA("Ce modèle d'IA n'est pas disponible.", { detail });
+  if (r.status === 413) throw new ErreurIA("Le texte est trop long pour l'offre gratuite.", { detail });
+  throw new ErreurIA("L'IA a renvoyé une erreur.", { detail, passager: r.status >= 500 });
 }
 async function demanderGroq(consigne, contenu, sch, { cle, modele }, dire) {
+  // Si une façon de demander échoue, on passe à la suivante. Les limites gratuites sont comptées par modèle.
+  const facons = [{ modele, strict: true }, { modele, strict: false }, { modele: "openai/gpt-oss-20b", strict: false }];
+  const champs = `\n\nRéponds uniquement avec un objet JSON de la forme {${sch.required.map((c) => `"${c}": "…"`).join(", ")}}.`;
+  // L'offre gratuite accepte 8 000 jetons par minute, réponse réservée comprise : on ne réserve que le nécessaire.
+  const reste = 7600 - Math.ceil((consigne.length + contenu.length) / 3);
+  let reserve = Math.min(reste, 1500 + Math.ceil(contenu.length / 2)), f = 0;
   for (let essai = 0; ; essai++) {
+    const { modele: m, strict } = facons[f];
     try {
       const r = await appelGroq("/chat/completions", cle, {
-        model: modele,
-        messages: [{ role: "system", content: consigne }, { role: "user", content: contenu }],
+        model: m,
+        messages: [{ role: "system", content: strict ? consigne : consigne + champs }, { role: "user", content: contenu }],
         reasoning_effort: "low",
-        // L'offre gratuite accepte 8 000 jetons par minute, réponse comprise.
-        max_completion_tokens: Math.max(1500, 7600 - Math.ceil((consigne.length + contenu.length) / 3)),
-        response_format: { type: "json_schema", json_schema: { name: "reponse", strict: true, schema: sch } },
+        max_completion_tokens: reserve,
+        response_format: strict ? { type: "json_schema", json_schema: { name: "reponse", strict: true, schema: sch } } : { type: "json_object" },
       });
-      const c = r.choices?.[0];
-      if (c?.finish_reason !== "stop") throw Object.assign(new ErreurIA("La réponse de l'IA est incomplète. Votre texte est gardé, réessayez."), { passager: true });
-      return JSON.parse(c.message.content);
+      const c = r.choices?.[0], t = c?.message?.content ?? "";
+      if (c?.finish_reason === "length") reserve = reste;
+      let j;
+      try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch { /* traité juste après */ }
+      if (c?.finish_reason !== "stop" || !sch.required.every((k) => typeof j?.[k] === "string" && j[k].trim())) throw new ErreurIA("La réponse de l'IA est incomplète. Réessayez.", { detail: `fin : ${c?.finish_reason}, ${t.length} caractères` });
+      return j;
     } catch (e) {
-      const pause = e.attente <= 65000 ? e.attente + 1000 : e.passager ? 1500 : null;
-      if (!pause || essai >= 2) throw e;
-      if (pause > 5000) dire?.("Petite attente, limite gratuite…");
-      await attendre(pause);
+      if (!(e instanceof ErreurIA) || e.definitif || essai >= 5) throw e;
+      if (e.attente <= 65000) {
+        if (e.attente > 5000) dire?.("Petite attente, limite gratuite…");
+        await attendre(e.attente + 500);
+      } else if (e.passager && essai < 2) await attendre(1500);
+      else if (facons[f + 1]) f = e.attente ? facons.length - 1 : f + 1;
+      else throw e;
+      if (e.attente > 65000 && facons[f].modele === m) throw e;
     }
   }
 }
@@ -138,8 +163,8 @@ async function parClaude(texte, { cle, modele }) {
 // ---------- Ce que l'application appelle ----------
 export async function verifierCle(cle, modele) {
   if (serviceDe(modele) === "groq") {
-    const { data } = await appelGroq("/models", cle);
-    if (!data?.some((m) => m.id === modele)) throw new ErreurIA("La clé est bonne, mais ce modèle n'est pas ouvert sur ce compte.");
+    // Une vraie petite demande : lire la liste des modèles ne prouve pas que le compte a le droit de s'en servir.
+    await appelGroq("/chat/completions", cle, { model: modele, messages: [{ role: "user", content: "Réponds : ok" }], reasoning_effort: "low", max_completion_tokens: 200 });
     return;
   }
   const [Anthropic, c] = await client(cle);
@@ -147,9 +172,9 @@ export async function verifierCle(cle, modele) {
 }
 
 export async function mettreAuPropre(texteMasque, { cle, modele = MODELE_DEFAUT, dire }) {
-  let j;
+  let j, detail;
   try { j = await (serviceDe(modele) === "groq" ? parGroq : parClaude)(texteMasque, { cle, modele }, dire); }
-  catch (e) { if (e instanceof ErreurIA) throw e; console.error(e); }
-  if (!j?.description?.trim()) throw new ErreurIA("La réponse de l'IA est inutilisable. Votre texte est gardé, réessayez.");
+  catch (e) { if (e instanceof ErreurIA) throw e; console.error(e); detail = `${e.name} : ${e.message}`; }
+  if (!j?.description?.trim()) throw new ErreurIA("La réponse de l'IA est inutilisable. Réessayez.", { detail });
   return j;
 }

@@ -168,7 +168,7 @@ export async function ecranSaisie(id) {
       annoncer(perdus.length ? `À vérifier, absent de la description : ${perdus.join(", ")}.` : "Description rédigée. Relisez avant d'enregistrer.");
     } catch (e) {
       console.error(e);
-      annoncer(e instanceof ErreurIA ? e.message : "La rédaction a échoué. Votre texte est gardé.");
+      echec(e);
     } finally {
       occupe = false;
       X.readOnly = S.readOnly = false;
@@ -222,6 +222,13 @@ export async function ecranSaisie(id) {
     await remplacer(`/e/${e.id}`);
     annoncer("Événement enregistré");
   };
+}
+
+/** Dit pourquoi l'IA n'a pas répondu. Le détail sert à demander de l'aide. */
+function echec(e) {
+  const connu = e instanceof ErreurIA, detail = connu ? e.detail : `${e.name} : ${e.message}`;
+  const { d, fermer } = feuille("La description n'a pas été rédigée", `<p>${ech(connu ? e.message : "Un problème est survenu dans l'application.")} Votre texte est gardé.</p>${detail ? `<p class="note">Détail technique : ${ech(detail)}</p>` : ""}<div class="actions"><button type="button" class="second" data-ferme>Fermer</button><button type="button" class="premier" id="encore">${e.definitif ? "Ouvrir les réglages" : "Réessayer"}</button></div>`);
+  $("#encore", d).onclick = () => { fermer(); if (e.definitif) aller("/reglages"); else $("#relire")?.click(); };
 }
 
 function expliquerIA() {
