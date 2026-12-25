@@ -6,7 +6,9 @@ import { etat } from "./commun.js";
 let cache, noms, jamais;
 function citees(e) {
   if (!cache || noms !== etat.rg.noms || jamais !== etat.rg.jamais) { cache = new WeakMap(); ({ noms, jamais } = etat.rg); }
-  if (!cache.has(e)) cache.set(e, personnes(reperer([e.titre, e.synthese, e.texte].filter(Boolean).join("\n")), carnet()));
+  // La description suffit : la retranscription peut contenir des prénoms mal entendus.
+  // Les anciens événements (avec « original ») n'avaient qu'un résumé : on lit aussi leur texte.
+  if (!cache.has(e)) cache.set(e, personnes(reperer([e.titre, e.synthese || e.texte, e.original && e.texte].filter(Boolean).join("\n")), carnet()));
   return cache.get(e);
 }
 export const cite = (e, cle) => citees(e).has(cle);

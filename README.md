@@ -1,6 +1,6 @@
-# Carnet d'incident
+# Carnet d'incidents
 
-Application web pour téléphone : dicter les événements d'une école, les retrouver par mot, date, personne ou gravité, les exporter en PDF ou en Word, avec les noms complets ou abrégés (Lucas → Luc.). L'export contient la synthèse seule, sans la gravité.
+Application web pour téléphone : dicter les événements d'une école, les retrouver par mot, date, personne ou gravité, les exporter en PDF ou en Word, avec les noms complets ou abrégés (Lucas → Luc.). L'IA reformule le récit dicté en une description claire, sans rien résumer. L'export contient cette description seule, sans la gravité ni la retranscription audio.
 
 - **Essayer sur l'ordinateur** : `node serveur.mjs`, puis http://localhost:8123
 - **Tests (masquage des noms, appels à l'IA)** : `npm test`

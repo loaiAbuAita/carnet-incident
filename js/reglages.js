@@ -20,7 +20,7 @@ export function ecranReglages() {
         <label for="noms">Élèves, parents, équipe</label><textarea id="noms" placeholder="Un nom par ligne" autocapitalize="words" spellcheck="false">${ech((rg.noms ?? []).join("\n"))}</textarea>
         <p class="note">Les prénoms courants sont déjà reconnus. Cette liste ajoute les prénoms rares et les noms de famille, et aide à corriger ceux que la dictée écorche. Elle reste sur cet appareil.</p>
         ${rg.jamais?.length ? `<p class="note">Mots jamais cachés : ${ech(rg.jamais.join(", "))}. <button type="button" class="lien" id="oublier">Oublier</button></p>` : ""}</section>
-      <section><h2>Mise au propre par l'IA</h2>
+      <section><h2>Rédaction par l'IA</h2>
         <label for="modele">Service</label><select id="modele">${options(MODELES, modele, (m) => `${m.nom}, ${m.note}`)}</select>
         <label for="cle" class="suite">Clé ${S.nom}</label><input id="cle" type="password" value="${ech(rg[`cle:${service}`])}" placeholder="${S.debut}…" autocomplete="off" spellcheck="false">
         <p class="note" id="n-cle">${S.aide} La clé reste sur cet appareil.</p>

@@ -1,4 +1,5 @@
-// Écran de saisie : date, titre, gravité, récit dicté, mise au propre par l'IA.
+// Écran de saisie : date, titre, gravité, récit dicté, description rédigée par l'IA.
+// Dans les données, « texte » est la retranscription audio et « synthese » la description.
 import * as db from "./db.js";
 import { NIVEAUX, svgMeteo } from "./meteo.js";
 import { calendrier } from "./calendrier.js";
@@ -38,9 +39,9 @@ export async function ecranSaisie(id) {
         <p class="note" id="n-grav">Du soleil (pour information) à l'orage (grave)</p></section>
       <section><label for="texte">Que s'est-il passé ?</label>
         <div class="dictable"><textarea id="texte" rows="5" placeholder="Racontez avec vos mots : qui, où, quand, ce qui a été fait."></textarea><button type="button" class="mic grand" data-champ="texte" aria-label="Dicter l'événement">${I.micro}<span>Dicter</span></button></div>
-        <button type="button" class="lien" id="annuler-ia" hidden>Revenir à ma version</button>
-        <button type="button" class="relire" id="relire">${I.relire}<span>Mettre au propre et résumer</span></button></section>
-      <section><label for="synthese">Synthèse</label><textarea id="synthese" rows="3" placeholder="Remplie par la mise au propre, ou à écrire vous-même."></textarea></section>
+        <button type="button" class="relire" id="relire">${I.relire}<span>Rédiger la description</span></button></section>
+      <section><label for="synthese">Description</label><textarea id="synthese" rows="3" placeholder="Rédigée à partir de votre récit, ou à écrire vous-même."></textarea>
+        <button type="button" class="lien" id="annuler-ia" hidden>Revenir au texte précédent</button></section>
     </form>
     <div class="dictee" id="dictee" hidden><div class="onde" aria-hidden="true">${"<i></i>".repeat(18)}</div><span id="chrono" role="timer">0:00</span><button type="button" class="stop" id="stop"><i></i>Terminer</button></div>`;
 
@@ -137,7 +138,7 @@ export async function ecranSaisie(id) {
   $("#stop").onclick = arreterDictee;
   etat.quitter = () => { if (enCours && !enCours.fin) { clearInterval(enCours.tic); enCours.session.arreter(); } };
 
-  // --- mise au propre par l'IA
+  // --- description rédigée par l'IA (le récit dicté n'est jamais modifié)
   $("#relire").onclick = async () => {
     if (occupe) return;
     occupe = true;
@@ -151,33 +152,32 @@ export async function ecranSaisie(id) {
       dire("Recherche des noms…");
       const envoi = await preparerEnvoi(X.value);
       if (!envoi) return;
-      dire("Mise au propre en cours…");
+      dire("Rédaction en cours…");
       const [{ mettreAuPropre }, { demasquer, nomsPerdus }] = await Promise.all([import("./ia.js"), import("./noms.js")]);
       X.readOnly = S.readOnly = true;
       const r = await mettreAuPropre(envoi.texte, { cle, modele, dire });
       if (!X.isConnected) return;
-      const perdus = nomsPerdus(r.texte, envoi.table);
-      v.original ||= X.value;
-      v.avantIA = { texte: X.value, synthese: S.value };
-      X.value = demasquer(r.texte, envoi.table);
-      S.value = demasquer(r.synthese, envoi.table);
+      const perdus = nomsPerdus(r.description, envoi.table);
+      v.avantIA = { synthese: S.value };
+      S.value = demasquer(r.description, envoi.table);
       if (!T.value.trim()) { T.value = demasquer(r.titre, envoi.table); limiterTitre(); }
       [T, X, S].forEach(grandir);
       $("#annuler-ia").hidden = false;
+      S.scrollIntoView({ block: "center", behavior: "smooth" });
       await garder();
-      annoncer(perdus.length ? `À vérifier : ${perdus.join(", ")} n'apparaît plus dans le texte.` : "Texte mis au propre. Relisez avant d'enregistrer.");
+      annoncer(perdus.length ? `À vérifier, absent de la description : ${perdus.join(", ")}.` : "Description rédigée. Relisez avant d'enregistrer.");
     } catch (e) {
       console.error(e);
-      annoncer(e instanceof ErreurIA ? e.message : "La mise au propre a échoué. Votre texte est gardé.");
+      annoncer(e instanceof ErreurIA ? e.message : "La rédaction a échoué. Votre texte est gardé.");
     } finally {
       occupe = false;
       X.readOnly = S.readOnly = false;
       b.classList.remove("travaille");
-      dire("Mettre au propre et résumer");
+      dire("Rédiger la description");
     }
   };
   $("#annuler-ia").onclick = () => {
-    X.value = v.avantIA.texte; S.value = v.avantIA.synthese;
+    X.value = v.avantIA.texte ?? X.value; S.value = v.avantIA.synthese;
     delete v.avantIA;
     [X, S].forEach(grandir);
     $("#annuler-ia").hidden = true;
@@ -200,7 +200,7 @@ export async function ecranSaisie(id) {
   };
   $("#ok").onclick = async () => {
     const b = $("#ok");
-    if (occupe) return annoncer("Attendez la fin de la mise au propre.");
+    if (occupe) return annoncer("Attendez la fin de la rédaction.");
     if (enCours) { b.disabled = true; b.textContent = "Transcription…"; await arreterDictee(); b.disabled = false; b.textContent = "Enregistrer"; }
     if (!T.value.trim()) {
       const n = $("#n-titre");
@@ -225,7 +225,7 @@ export async function ecranSaisie(id) {
 }
 
 function expliquerIA() {
-  const { d, fermer } = feuille("Activer la mise au propre", `<p>Pour corriger et résumer vos textes, l'application interroge une IA en ligne. C'est gratuit avec Groq : il faut créer une clé personnelle, une seule fois.</p><p>Avant l'envoi, chaque nom est remplacé par un code. La correspondance reste sur cet appareil.</p><div class="actions"><button type="button" class="second" data-ferme>Plus tard</button><button type="button" class="premier" id="r">Ouvrir les réglages</button></div>`);
+  const { d, fermer } = feuille("Activer la rédaction", `<p>Pour reformuler clairement votre récit, l'application interroge une IA en ligne. C'est gratuit avec Groq : il faut créer une clé personnelle, une seule fois.</p><p>Avant l'envoi, chaque nom est remplacé par un code. La correspondance reste sur cet appareil.</p><div class="actions"><button type="button" class="second" data-ferme>Plus tard</button><button type="button" class="premier" id="r">Ouvrir les réglages</button></div>`);
   $("#r", d).onclick = () => { fermer(); aller("/reglages"); };
 }
 

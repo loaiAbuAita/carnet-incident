@@ -37,7 +37,7 @@ function surligner(texte) {
   return r;
 }
 
-/** Sous le titre : le passage qui contient le mot cherché, sinon la synthèse. */
+/** Sous le titre : le passage qui contient le mot cherché, sinon la description. */
 function extrait(e) {
   const base = (e.synthese || e.texte || "").replace(/\s+/g, " ").trim();
   const m = sansAccent(filtre.q).split(/\s+/).find((x) => x.length > 1);
@@ -57,7 +57,7 @@ const textePeriode = () => (filtre.du === filtre.au ? `le ${moyenne(filtre.du)}`
 function ecranAccueil() {
   vue.className = "accueil";
   vue.innerHTML = `
-    <header class="tete"><h1>Carnet d'incident</h1><button type="button" class="rond" id="reglages" aria-label="Réglages">${I.reglages}</button></header>
+    <header class="tete"><h1>Carnet d'incidents</h1><button type="button" class="rond" id="reglages" aria-label="Réglages">${I.reglages}</button></header>
     <div class="outils">
       <div class="ligne-recherche">
         <label class="champ-recherche">${I.loupe}<input id="q" type="search" placeholder="Mot, nom, mois ou année" aria-label="Chercher dans tous les événements" autocomplete="off" enterkeyhint="search" value="${ech(filtre.q)}"></label>
@@ -165,9 +165,9 @@ function ecranEvenement(id) {
       <p class="quand">${maj(longue(e.date))}</p>
       <h1 class="${nbMots(e.titre) > 20 ? "long" : ""}">${ech(e.titre)}</h1>
       <p class="niveau">${svgMeteo(e.gravite, 32)}<span>${NIVEAUX[e.gravite].nom}</span><small>${e.gravite} sur 5</small></p>
-      ${e.synthese ? `<h2>Synthèse</h2><div class="texte">${ech(e.synthese)}</div>` : e.texte ? `<h2>Description complète</h2><div class="texte">${ech(e.texte)}</div>` : ""}
-      ${e.synthese && e.texte ? `<details><summary>Voir la description complète</summary><div class="texte">${ech(e.texte)}</div></details>` : ""}
-      ${differe ? `<details><summary>Voir la version dictée d'origine</summary><div class="texte">${ech(e.original)}</div></details>` : ""}
+      ${e.synthese ? `<h2>Description</h2><div class="texte">${ech(e.synthese)}</div>` : e.texte ? `<h2>Retranscription audio</h2><div class="texte">${ech(e.texte)}</div>` : ""}
+      ${e.synthese && e.texte ? `<details><summary>Voir la retranscription audio</summary><div class="texte">${ech(e.texte)}</div></details>` : ""}
+      ${differe ? `<details><summary>Voir la première dictée</summary><div class="texte">${ech(e.original)}</div></details>` : ""}
     </article>
     <div class="pied"><button type="button" class="premier" id="exporter">${I.export}Exporter</button></div>`;
   $("#retour").onclick = () => aller("/");
@@ -183,7 +183,7 @@ function ecranEvenement(id) {
   };
   $("#exporter").onclick = async () => {
     if (e.synthese?.trim()) return (await import("./export.js")).ecranExport(e);
-    const { d, fermer } = feuille("Il manque la synthèse", `<p>Le document exporté contient seulement la synthèse. Générez-la avec la mise au propre, ou écrivez-la vous-même.</p><div class="actions"><button type="button" class="second" data-ferme>Plus tard</button><button type="button" class="premier" id="aj">Ajouter la synthèse</button></div>`);
+    const { d, fermer } = feuille("Il manque la description", `<p>Le document exporté contient seulement la description. Faites-la rédiger à partir de votre récit, ou écrivez-la vous-même.</p><div class="actions"><button type="button" class="second" data-ferme>Plus tard</button><button type="button" class="premier" id="aj">Ajouter la description</button></div>`);
     $("#aj", d).onclick = () => { fermer(); aller(`/e/${id}/modifier`); };
   };
 }

@@ -10,7 +10,7 @@ export async function wordEvenement(e, etablissement) {
   const police = "Calibri";
   const doc = new Document({
     title: e.titre,
-    creator: etablissement || "Carnet d'incident",
+    creator: etablissement || "Carnet d'incidents",
     styles: {
       default: {
         document: { run: { font: police, size: 23, color: "1E2440", language: { value: "fr-FR" } }, paragraph: { spacing: { after: 120, line: 300 } } },

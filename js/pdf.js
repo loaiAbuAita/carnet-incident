@@ -16,7 +16,7 @@ export async function pdfEvenement(e, etablissement) {
     d.addFileToVFS(`${f}.ttf`, await octets(`../fonts/AtkinsonHyperlegible-${f}.ttf`));
     d.addFont(`${f}.ttf`, "AH", s);
   }
-  d.setProperties({ title: e.titre, creator: "Carnet d'incident" });
+  d.setProperties({ title: e.titre, creator: "Carnet d'incidents" });
   const G = 34, L = 156, BAS = 272, MARGE = 26;
   let y = 24;
   const police = (style, taille, couleur) => { d.setFont("AH", style); d.setFontSize(taille); d.setTextColor(couleur); };

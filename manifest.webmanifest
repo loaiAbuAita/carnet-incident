@@ -1,5 +1,5 @@
 {
-  "name": "Carnet d'incident", "short_name": "Carnet d'incident", "lang": "fr", "description": "Dicter, retrouver et exporter les événements d'une école.",
+  "name": "Carnet d'incidents", "short_name": "Carnet d'incidents", "lang": "fr", "description": "Dicter, retrouver et exporter les événements d'une école.",
   "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#F6F8FC", "theme_color": "#F6F8FC",
   "icons": [
     { "src": "icons/icone-192.png", "sizes": "192x192", "type": "image/png" },
