@@ -226,5 +226,4 @@ textarea:focus, input[type=text]:focus, input[type=password]:focus, .formulaire 
 #annonce button { font-weight: 700; color: #C9D3FF; padding: 6px 0; white-space: nowrap; }
 @media (prefers-color-scheme: dark) { #annonce, .dictee { background: #2D3566; } }
 
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

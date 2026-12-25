@@ -206,11 +206,8 @@ export function router() {
     else ecranAccueil();
     scrollTo(0, h === "/" ? defilement : 0);
   };
-  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const t = document.startViewTransition(dessiner);
-    t.ready.catch(() => {}); t.finished.catch(() => {});
-    return t.updateCallbackDone;
-  }
+  // Fondu simple : document.startViewTransition fait planter le moteur de Safari au bout de quelques écrans.
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) vue.animate?.([{ opacity: 0 }, { opacity: 1 }], 160);
   return dessiner();
 }
 
