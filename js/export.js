@@ -38,10 +38,10 @@ export function ecranExport(e) {
       if (!pret) {
         let v = e;
         if (choix.noms === "abreges") {
-          const blocs = await choisirNoms([e.titre, e.synthese ?? "", e.texte ?? ""], { titre: "Noms à abréger", aide: "Les mots surlignés seront réduits à leurs premières lettres.", bouton: () => "Continuer" });
+          const blocs = await choisirNoms([e.titre, e.synthese], { titre: "Noms à abréger", aide: "Les mots surlignés seront réduits à leurs premières lettres.", bouton: () => "Continuer" });
           if (!blocs) return;
-          const [titre, synthese, texte] = abreger(blocs);
-          v = { ...e, titre, synthese, texte };
+          const [titre, synthese] = abreger(blocs);
+          v = { ...e, titre, synthese };
         }
         go.textContent = "Préparation…";
         pret = choix.format === "word" ? await (await import("./word.js")).wordEvenement(v, etat.rg.etablissement) : await (await import("./pdf.js")).pdfEvenement(v, etat.rg.etablissement);

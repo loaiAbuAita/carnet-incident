@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analyser, masquer, demasquer, nomsPerdus, suggestions, norme, abreger } from "../js/noms.js";
+import { analyser, masquer, demasquer, nomsPerdus, suggestions, norme, abreger, personnes } from "../js/noms.js";
 const caches = (t, o) => analyser(t, o).filter((m) => m.masque).map((m) => m.t);
 const carnet = (...n) => ({ carnet: new Set(n.map(norme)) });
 
@@ -40,4 +40,10 @@ test("abrège les noms à l'export, sans confondre deux enfants", () => {
   const b = ["Lucas et Emma", "Léo a vu Lucas. Tél. 06 12 34 56 78, Mme Martin."].map((x) => analyser(x));
   assert.deepEqual(abreger(b), ["Luc. et Em.", "Lé. a vu Luc. Tél. [masqué], Mme Mar."]);
   assert.deepEqual(abreger([analyser("Lucas et Lucie, puis Lucas.")]), ["Luc.1 et Luc.2, puis Luc.1."]);
+});
+test("repère les personnes, regroupe les prénoms et met les lieux à part", () => {
+  const p = (t, c) => [...personnes(analyser(t, c), c?.carnet).values()].map((x) => (x.autre ? `(${x.nom})` : x.nom));
+  assert.deepEqual(p("Hier Lucas Martin a poussé emma. Mme Martin et monsieur Durand sont venus. Lucas pleurait."), ["Lucas", "Lucas Martin", "Emma", "Mme Martin", "M. Durand"]);
+  assert.deepEqual(p("Sortie à Trifouillis avec LUCAS et Jean-Pierre."), ["(Trifouillis)", "Lucas", "Jean-Pierre"]);
+  assert.deepEqual(p("Hier wojcik pleurait", carnet("Wojcik")), ["Wojcik"]);
 });

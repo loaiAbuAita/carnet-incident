@@ -1,6 +1,6 @@
 # Carnet d'incident
 
-Application web pour téléphone : dicter les événements d'une école, les retrouver par mot, date ou gravité, les exporter en PDF ou en Word, avec les noms complets ou abrégés (Lucas → Luc.).
+Application web pour téléphone : dicter les événements d'une école, les retrouver par mot, date, personne ou gravité, les exporter en PDF ou en Word, avec les noms complets ou abrégés (Lucas → Luc.). L'export contient la synthèse seule, sans la gravité.
 
 - **Essayer sur l'ordinateur** : `node serveur.mjs`, puis http://localhost:8123
 - **Tests (masquage des noms, appels à l'IA)** : `npm test`
@@ -14,7 +14,7 @@ Application web pour téléphone : dicter les événements d'une école, les ret
 - IA : reçoit uniquement le texte où les noms sont devenus `[NOM1]`, `[NUM1]`. La table de correspondance n'est jamais envoyée (`js/noms.js`). Groq ne garde pas les textes par défaut, sauf incident ou abus (30 jours, États-Unis) ; « Zero Data Retention » dans son compte supprime aussi ce cas.
 
 ## Fichiers
-`js/app.js` accueil et navigation, `js/saisie.js` saisie, `js/noms.js` masquage, `js/ia.js` appels à Groq et Claude, `js/apercu.js` choix des noms à cacher, `js/voix.js` micro, `js/export.js` choix du format, `js/pdf.js` PDF, `js/word.js` Word, `js/sauvegarde.js` sauvegarde chiffrée.
+`js/app.js` accueil et navigation, `js/saisie.js` saisie, `js/noms.js` masquage, `js/ia.js` appels à Groq et Claude, `js/apercu.js` choix des noms à cacher, `js/personnes.js` répertoire des personnes (calculé sur l'appareil), `js/voix.js` micro, `js/export.js` choix du format, `js/pdf.js` PDF, `js/word.js` Word, `js/sauvegarde.js` sauvegarde chiffrée.
 `js/voix-worker.js` et `vendor/` sont des bibliothèques assemblées avec esbuild (source du premier : `js/voix-worker.src.js`).
 
 Bibliothèques : transformers.js (Apache 2.0), onnxruntime-web, jsPDF, docx et SDK Anthropic (MIT).

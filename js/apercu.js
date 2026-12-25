@@ -3,7 +3,7 @@ import * as N from "./noms.js";
 import { $, ech, feuille, etat, regler } from "./commun.js";
 import { maj } from "./dates.js";
 
-const carnet = () => new Set((etat.rg.noms ?? []).flatMap((x) => [N.norme(x), ...N.norme(x).split(/\s+/)]).filter((x) => x.length > 1));
+export const carnet = () => new Set((etat.rg.noms ?? []).flatMap((x) => [N.norme(x), ...N.norme(x).split(/\s+/)]).filter((x) => x.length > 1));
 export const reperer = (texte) => N.analyser(texte, { carnet: carnet(), jamais: new Set(etat.rg.jamais ?? []) });
 
 /** textes : une ou plusieurs chaînes. Renvoie leurs morceaux après les choix, ou null si on renonce. */

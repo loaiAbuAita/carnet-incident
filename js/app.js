@@ -7,15 +7,17 @@ import { $, vue, ech, I, iphone, installee, annoncer, feuille, nbMots, sansAccen
 import { ecranSaisie } from "./saisie.js";
 import { ecranReglages, sauvegarder } from "./reglages.js";
 
-const filtre = { q: "", du: null, au: null, niveaux: new Set() };
+const filtre = { q: "", du: null, au: null, niveaux: new Set(), personne: null };
+let gens = null; // module des personnes, chargé au premier usage
 
 // ---------- Accueil ----------
-function trouver() {
-  const m = sansAccent(filtre.q).split(/\s+/).filter(Boolean);
+function trouver(f = filtre) {
+  const m = sansAccent(f.q).split(/\s+/).filter(Boolean);
   return etat.evenements.filter((e) =>
     m.every((x) => e._i.includes(x)) &&
-    (!filtre.du || (e.date >= filtre.du && e.date <= filtre.au)) &&
-    (!filtre.niveaux.size || filtre.niveaux.has(e.gravite)));
+    (!f.du || (e.date >= f.du && e.date <= f.au)) &&
+    (!f.niveaux.size || f.niveaux.has(e.gravite)) &&
+    (!f.personne || gens.cite(e, f.personne.cle)));
 }
 
 function surligner(texte) {
@@ -60,9 +62,10 @@ function ecranAccueil() {
       <div class="ligne-recherche">
         <label class="champ-recherche">${I.loupe}<input id="q" type="search" placeholder="Mot, nom, mois ou année" aria-label="Chercher dans tous les événements" autocomplete="off" enterkeyhint="search" value="${ech(filtre.q)}"></label>
         <button type="button" class="carre" id="dates" aria-label="Chercher par date">${I.cal}</button>
+        <button type="button" class="carre" id="gens" aria-label="Chercher par personne">${I.gens}</button>
       </div>
       <div class="niveaux-filtre" role="group" aria-label="Filtrer par gravité">${NIVEAUX.slice(1).map((n, i) => `<button type="button" data-n="${i + 1}" aria-pressed="${filtre.niveaux.has(i + 1)}" aria-label="${n.nom}" title="${n.nom}">${svgMeteo(i + 1, 26)}</button>`).join("")}</div>
-      <div id="periode"></div>
+      <div id="pastilles"></div>
     </div>
     ${iphone && !installee() ? `<div class="encart"><b>À installer avant de commencer</b><p>Touchez Partager, puis « Sur l'écran d'accueil », et ouvrez le carnet depuis son icône. Ce qui est saisi ici, dans Safari, ne suivra pas dans l'application.</p></div>` : ""}
     <div id="rappel"></div>
@@ -73,6 +76,7 @@ function ecranAccueil() {
   $("#q").oninput = (e) => { filtre.q = e.target.value; lister(); };
   $("#q").onkeydown = (e) => { if (e.key === "Enter") e.target.blur(); };
   $("#dates").onclick = choisirPeriode;
+  $("#gens").onclick = choisirPersonne;
   $(".niveaux-filtre").onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) return;
@@ -86,17 +90,19 @@ function ecranAccueil() {
 }
 
 function lister() {
-  const l = trouver(), actif = filtre.q.trim() || filtre.du || filtre.niveaux.size, s = l.length > 1 ? "s" : "";
+  const l = trouver(), actif = filtre.q.trim() || filtre.du || filtre.niveaux.size || filtre.personne, s = l.length > 1 ? "s" : "";
   $("#dates").classList.toggle("actif", !!filtre.du);
-  $("#periode").innerHTML = filtre.du ? `<button type="button" class="pastille" aria-label="${ech(maj(textePeriode()))}, retirer ce filtre">${ech(maj(textePeriode()))}${I.croix}</button>` : "";
-  if (filtre.du) $("#periode button").onclick = () => { filtre.du = filtre.au = null; lister(); };
+  $("#gens").classList.toggle("actif", !!filtre.personne);
+  const pastille = (quoi, t) => `<button type="button" class="pastille" data-retirer="${quoi}" aria-label="${ech(t)}, retirer ce filtre">${ech(t)}${I.croix}</button>`;
+  $("#pastilles").innerHTML = (filtre.personne ? pastille("personne", filtre.personne.nom) : "") + (filtre.du ? pastille("du", maj(textePeriode())) : "");
+  $("#pastilles").onclick = (e) => { const b = e.target.closest("button"); if (b) { filtre[b.dataset.retirer] = null; lister(); } };
   if (!etat.evenements.length) {
     $("#liste").innerHTML = `<div class="vide">${svgMeteo(1, 56)}<p><strong>Le carnet est vide.</strong></p><p>Touchez « Nouvel événement », choisissez la date et racontez ce qui s'est passé.</p></div>`;
     return;
   }
   if (!l.length) {
     $("#liste").innerHTML = `<div class="vide"><p><strong>Aucun événement ne correspond.</strong></p><p>Essayez un autre mot ou élargissez la période.</p><button type="button" class="second" id="tout">Tout afficher</button></div>`;
-    $("#tout").onclick = () => { filtre.q = ""; filtre.du = filtre.au = null; filtre.niveaux.clear(); ecranAccueil(); };
+    $("#tout").onclick = () => { filtre.q = ""; filtre.du = filtre.au = filtre.personne = null; filtre.niveaux.clear(); ecranAccueil(); };
     return;
   }
   let mois = "", r = actif ? `<p class="compte">${l.length} événement${s} trouvé${s}</p>` : "";
@@ -115,6 +121,28 @@ function choisirPeriode() {
   $("#eff", d).onclick = () => { filtre.du = filtre.au = null; lister(); fermer(); };
   $("#voir", d).onclick = () => fermer();
   compter();
+}
+
+async function choisirPersonne() {
+  gens ??= await import("./personnes.js");
+  const tous = gens.repertoire(trouver({ ...filtre, personne: null }));
+  const { d, fermer } = feuille("Chercher par personne", tous.length ? `${tous.length > 12 ? `<input type="text" id="qui" placeholder="Prénom ou nom" aria-label="Chercher une personne" autocomplete="off">` : ""}<div id="g"></div>` : `<p class="aide">Aucun nom n'a été repéré dans ces événements.</p>`);
+  if (!tous.length) return;
+  const ligne = (p) => `<li><button type="button" data-cle="${ech(p.cle)}" aria-pressed="${p.cle === filtre.personne?.cle}"><b>${ech(p.nom)}</b><span>${p.n} événement${p.n > 1 ? "s" : ""}</span></button></li>`;
+  const groupe = (l) => (l.length ? `<ul class="gens">${l.map(ligne).join("")}</ul>` : "");
+  function dessiner(q = "") {
+    const l = tous.filter((p) => sansAccent(p.nom).includes(sansAccent(q.trim()))), autres = l.filter((p) => p.autre);
+    $("#g", d).innerHTML = groupe(l.filter((p) => !p.autre)) + (autres.length ? `<p class="etiquette autres">Autres noms et lieux</p>${groupe(autres)}` : "") || `<p class="aide">Aucun nom ne correspond.</p>`;
+  }
+  $("#qui", d)?.addEventListener("input", (e) => dessiner(e.target.value));
+  $("#g", d).onclick = (e) => {
+    const p = tous.find((x) => x.cle === e.target.closest("button")?.dataset.cle);
+    if (!p) return;
+    filtre.personne = { cle: p.cle, nom: p.nom };
+    lister();
+    fermer();
+  };
+  dessiner();
 }
 
 function rappelSauvegarde() {
@@ -137,8 +165,8 @@ function ecranEvenement(id) {
       <p class="quand">${maj(longue(e.date))}</p>
       <h1 class="${nbMots(e.titre) > 20 ? "long" : ""}">${ech(e.titre)}</h1>
       <p class="niveau">${svgMeteo(e.gravite, 32)}<span>${NIVEAUX[e.gravite].nom}</span><small>${e.gravite} sur 5</small></p>
-      ${e.synthese ? `<h2>Synthèse</h2><div class="texte">${ech(e.synthese)}</div>` : ""}
-      ${e.texte ? `<h2>Description complète</h2><div class="texte">${ech(e.texte)}</div>` : ""}
+      ${e.synthese ? `<h2>Synthèse</h2><div class="texte">${ech(e.synthese)}</div>` : e.texte ? `<h2>Description complète</h2><div class="texte">${ech(e.texte)}</div>` : ""}
+      ${e.synthese && e.texte ? `<details><summary>Voir la description complète</summary><div class="texte">${ech(e.texte)}</div></details>` : ""}
       ${differe ? `<details><summary>Voir la version dictée d'origine</summary><div class="texte">${ech(e.original)}</div></details>` : ""}
     </article>
     <div class="pied"><button type="button" class="premier" id="exporter">${I.export}Exporter</button></div>`;
@@ -153,7 +181,11 @@ function ecranEvenement(id) {
     remplacer("/");
     annoncer("Événement supprimé", { nom: "Annuler", faire: async () => { await enregistrer(e); router(); } });
   };
-  $("#exporter").onclick = async () => (await import("./export.js")).ecranExport(e);
+  $("#exporter").onclick = async () => {
+    if (e.synthese?.trim()) return (await import("./export.js")).ecranExport(e);
+    const { d, fermer } = feuille("Il manque la synthèse", `<p>Le document exporté contient seulement la synthèse. Générez-la avec la mise au propre, ou écrivez-la vous-même.</p><div class="actions"><button type="button" class="second" data-ferme>Plus tard</button><button type="button" class="premier" id="aj">Ajouter la synthèse</button></div>`);
+    $("#aj", d).onclick = () => { fermer(); aller(`/e/${id}/modifier`); };
+  };
 }
 
 // ---------- Navigation ----------

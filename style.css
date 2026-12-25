@@ -58,6 +58,7 @@ mark { background: var(--surligne); color: inherit; border-radius: 3px; }
 .niveaux-filtre button { width: 46px; height: 44px; border-radius: 12px; display: grid; place-items: center; border: 1.5px solid transparent; }
 .niveaux-filtre button[aria-pressed=true] { background: var(--papier); border-color: var(--encre); }
 .pastille { margin-top: 10px; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px 6px 16px; background: var(--voile); border-radius: 20px; font-weight: 700; color: var(--titre); text-align: left; }
+#pastilles { display: flex; flex-wrap: wrap; gap: 0 8px; }
 .compte { margin-top: 18px; color: var(--doux); }
 .mois { font-size: 1.05rem; margin: 26px 0 8px; }
 
@@ -100,6 +101,7 @@ mark { background: var(--surligne); color: inherit; border-radius: 3px; }
 .feuillet h2 { font-size: 1rem; color: var(--encre); margin: 26px 0 6px; }
 .texte { white-space: pre-wrap; max-width: 62ch; }
 details { margin-top: 24px; border-top: 1px solid var(--trait); padding-top: 12px; color: var(--doux); }
+details + details { margin-top: 12px; }
 summary { cursor: pointer; padding: 6px 0; }
 .pied { position: fixed; z-index: 5; left: 50%; translate: -50% 0; bottom: calc(20px + var(--bas)); }
 .pied .premier { min-height: 54px; padding: 0 26px; border-radius: 27px; box-shadow: 0 6px 20px rgb(27 37 89 / .28); }
@@ -207,6 +209,15 @@ textarea:focus, input[type=text]:focus, input[type=password]:focus, .formulaire 
 .choix b { display: block; color: var(--titre); }
 .choix.deux { grid-template-columns: 1fr 1fr; }
 .choix.deux + .etiquette { margin-top: 18px; }
+.gens { list-style: none; padding: 0; background: var(--papier); border: 1px solid var(--trait); border-radius: var(--rayon); overflow: hidden; }
+.gens li + li { border-top: 1px solid var(--trait); }
+.gens button { width: 100%; min-height: 52px; padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: left; }
+.gens b { color: var(--titre); min-width: 0; }
+.gens span { color: var(--doux); font-size: .95rem; white-space: nowrap; }
+.gens button:active, .gens [aria-pressed=true] { background: var(--voile); }
+.gens button:focus-visible { outline-offset: -3px; }
+#g .autres { margin-top: 20px; }
+#qui { margin-bottom: 12px; }
 .jauge { height: 8px; border-radius: 4px; background: var(--voile); margin-top: 18px; overflow: hidden; }
 .jauge i { display: block; height: 100%; width: 0; background: var(--encre); transition: width .2s; }
 

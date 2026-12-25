@@ -1,5 +1,4 @@
 // Fabrique le PDF d'un événement, entièrement sur l'appareil.
-import { NIVEAUX, svgMeteo } from "./meteo.js";
 import { longue, moyenne, aujourdhui, maj } from "./dates.js";
 
 const octets = async (u) => {
@@ -8,16 +7,6 @@ const octets = async (u) => {
   for (let i = 0; i < t.length; i += 8192) s += String.fromCharCode(...t.subarray(i, i + 8192));
   return btoa(s);
 };
-export async function image(svg, cote) {
-  const i = new Image();
-  i.src = "data:image/svg+xml," + encodeURIComponent(svg);
-  await i.decode();
-  const c = document.createElement("canvas");
-  c.width = c.height = cote;
-  c.getContext("2d").drawImage(i, 0, 0, cote, cote);
-  return c.toDataURL("image/png");
-}
-
 export const nomFichier = (e, ext) => `${`${e.date} ${e.titre}`.replace(/[\\/:*?"<>|\n\r\t]+/g, " ").replace(/\s+/g, " ").slice(0, 80).replace(/[. ]+$/, "")}.${ext}`;
 
 export async function pdfEvenement(e, etablissement) {
@@ -55,13 +44,8 @@ export async function pdfEvenement(e, etablissement) {
   y += 1.5;
   const mots = e.titre.split(/\s+/).length;
   ecrire(e.titre, mots > 60 ? 12 : mots > 20 ? 15 : 20, { style: "bold", couleur: "#1B2559", inter: 1.25 });
-  y += 3;
-  d.addImage(await image(svgMeteo(e.gravite, 256), 256), "PNG", G - 1, y, 9, 9);
-  police("bold", 11, "#1E2440");
-  d.text(`${NIVEAUX[e.gravite].nom}, niveau ${e.gravite} sur 5`, G + 10, y + 4.6, { baseline: "middle" });
-  y += 10;
-  if (e.synthese?.trim()) { intitule("Synthèse"); ecrire(e.synthese, 11.5); }
-  if (e.texte?.trim()) { intitule("Description complète"); ecrire(e.texte, 11.5); }
+  intitule("Description de l'incident");
+  ecrire(e.synthese, 11.5);
 
   const n = d.getNumberOfPages();
   for (let p = 1; p <= n; p++) {

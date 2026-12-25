@@ -110,6 +110,25 @@ export function abreger(blocs) {
   }).join(""));
 }
 
+const CIVILITES = { madame: "Mme", mme: "Mme", mademoiselle: "Mlle", mlle: "Mlle", monsieur: "M.", m: "M.", mr: "M.", docteur: "Dr", dr: "Dr" };
+const enNom = (t) => (t.length > 1 && t === t.toUpperCase() ? t.toLowerCase() : t).replace(/(^|-)\p{L}/gu, (x) => x.toUpperCase());
+/** Personnes citées : clé -> { nom, prenom (clé du prénom, pour un nom complet), autre (lieu ou nom incertain) }. */
+export function personnes(morceaux, carnet = new Set()) {
+  const res = new Map(), estNomme = (m) => m?.masque && m.sorte === "NOM";
+  const ajouter = (nom, plus = {}) => { const cle = norme(nom); if (!res.has(cle)) res.set(cle, { nom, ...plus }); return cle; };
+  for (let i = 0; i < morceaux.length; i++) {
+    if (!estNomme(morceaux[i])) continue;
+    const avant = (morceaux[i - 2]?.t ?? "") + (morceaux[i - 1]?.t ?? ""), suite = [enNom(morceaux[i].t)];
+    while (morceaux[i + 1]?.t === " " && estNomme(morceaux[i + 2])) suite.push(enNom(morceaux[i += 2].t));
+    const civilite = avant.match(/(?:^|[^\p{L}])([Mm]adame|[Mm]me|[Mm]ademoiselle|[Mm]lle|[Mm]onsieur|M|Mr|[Dd]octeur|[Dd]r)\.?\s+$/u);
+    const prenom = suite.find((x) => norme(x).split("-").every((p) => PRENOMS.has(p))) ?? suite.find((x) => carnet.has(norme(x)));
+    if (civilite && suite.length === 1) ajouter(`${CIVILITES[civilite[1].toLowerCase()]} ${suite[0]}`);
+    else if (prenom) { const cle = ajouter(prenom); if (suite.length > 1) ajouter(suite.join(" "), { prenom: cle }); }
+    else ajouter(suite.join(" "), { autre: true });
+  }
+  return res;
+}
+
 /** Codes présents dans l'envoi mais absents du retour : noms perdus par l'IA. */
 export function nomsPerdus(retour, table) {
   const vus = new Set([...retour.matchAll(/\b(NOM|NUM)_?(\d+)\b/g)].map((m) => m[1] + m[2]));
