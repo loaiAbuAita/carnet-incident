@@ -55,7 +55,7 @@ export function feuille(titre, corps) {
 }
 
 // ---------- Données ----------
-export const etat = { evenements: [], rg: {}, quitter: null };
+export const etat = { evenements: [], rg: {}, quitter: null, choix: null, titreBilan: "" }; // choix : événements cochés pour un export groupé
 const REGLAGES = ["etablissement", "noms", "jamais", "cle:groq", "cle:claude", "modele", "moteur", "format", "nomsExport", "apercu", "sauvegarde", "voix:precis", "voix:leger"];
 const parDate = (a, b) => b.date.localeCompare(a.date) || b.creeLe - a.creeLe;
 const indexer = (e) => ({ ...e, _i: sansAccent([e.titre, e.synthese, e.texte, longue(e.date), chiffres(e.date), NIVEAUX[e.gravite].nom].join(" ")) });

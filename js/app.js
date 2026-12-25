@@ -6,6 +6,7 @@ import { longue, moyenne, moisAnnee, jourCourt, maj, enDate, periode } from "./d
 import { $, vue, ech, I, iphone, installee, annoncer, feuille, nbMots, sansAccent, etat, regler, aller, enregistrer, charger, marques } from "./commun.js";
 import { ecranSaisie } from "./saisie.js";
 import { ecranReglages, sauvegarder } from "./reglages.js";
+import { ecranBilan, BROUILLON } from "./bilan.js";
 
 const filtre = { q: "", du: null, au: null, niveaux: new Set(), personne: null };
 let gens = null; // module des personnes, chargé au premier usage
@@ -70,13 +71,20 @@ function ecranAccueil() {
     ${iphone && !installee() ? `<div class="encart"><b>À installer avant de commencer</b><p>Touchez Partager, puis « Sur l'écran d'accueil », et ouvrez le carnet depuis son icône. Ce qui est saisi ici, dans Safari, ne suivra pas dans l'application.</p></div>` : ""}
     <div id="rappel"></div>
     <div id="liste"></div>
-    <button type="button" class="nouveau" id="nouveau">${I.plus}Nouvel événement</button>`;
+    <button type="button" class="nouveau" id="nouveau">${I.plus}Nouvel événement</button>
+    <div class="pied deux" id="barre-choix" hidden><button type="button" class="second" id="quitter-choix">Annuler</button><button type="button" class="premier" id="continuer"></button></div>`;
   $("#reglages").onclick = () => aller("/reglages");
   $("#nouveau").onclick = () => aller("/nouveau");
   $("#q").oninput = (e) => { filtre.q = e.target.value; lister(); };
   $("#q").onkeydown = (e) => { if (e.key === "Enter") e.target.blur(); };
   $("#dates").onclick = choisirPeriode;
   $("#gens").onclick = choisirPersonne;
+  $("#quitter-choix").onclick = () => { etat.choix = null; lister(); };
+  $("#continuer").onclick = () => {
+    const qui = filtre.personne ? ` concernant ${filtre.personne.nom}` : "", quand = !filtre.du ? "" : filtre.du === filtre.au ? ` du ${moyenne(filtre.du)}` : ` du ${moyenne(filtre.du)} au ${moyenne(filtre.au)}`;
+    etat.titreBilan = qui || quand ? `Événements${qui}${qui && quand ? "," : ""}${quand}` : "";
+    aller("/bilan");
+  };
   $(".niveaux-filtre").onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) return;
@@ -96,6 +104,9 @@ function lister() {
   const pastille = (quoi, t) => `<button type="button" class="pastille" data-retirer="${quoi}" aria-label="${ech(t)}, retirer ce filtre">${ech(t)}${I.croix}</button>`;
   $("#pastilles").innerHTML = (filtre.personne ? pastille("personne", filtre.personne.nom) : "") + (filtre.du ? pastille("du", maj(textePeriode())) : "");
   $("#pastilles").onclick = (e) => { const b = e.target.closest("button"); if (b) { filtre[b.dataset.retirer] = null; lister(); } };
+  $("#nouveau").hidden = !!etat.choix;
+  $("#barre-choix").hidden = !etat.choix;
+  if (etat.choix) direChoix(l);
   if (!etat.evenements.length) {
     $("#liste").innerHTML = `<div class="vide">${svgMeteo(1, 56)}<p><strong>Le carnet est vide.</strong></p><p>Touchez « Nouvel événement », choisissez la date et racontez ce qui s'est passé.</p></div>`;
     return;
@@ -105,13 +116,36 @@ function lister() {
     $("#tout").onclick = () => { filtre.q = ""; filtre.du = filtre.au = filtre.personne = null; filtre.niveaux.clear(); ecranAccueil(); };
     return;
   }
-  let mois = "", r = actif ? `<p class="compte">${l.length} événement${s} trouvé${s}</p>` : "";
+  let mois = "", r = `<div class="compte">${etat.choix ? `<span>Cochez les événements</span><button type="button" class="lien" id="tous"></button>` : `<span>${l.length} événement${s}${actif ? ` trouvé${s}` : ""}</span><button type="button" class="lien" id="choisir">${I.export}Exporter</button>`}</div>`;
   for (const e of l) {
     const m = e.date.slice(0, 7);
     if (m !== mois) { r += `${mois ? "</ol>" : ""}<h2 class="mois">${maj(moisAnnee(e.date))}</h2><ol class="page">`; mois = m; }
-    r += `<li><a href="#/e/${e.id}"><time datetime="${e.date}"><b>${enDate(e.date).getDate()}</b>${jourCourt(e.date)}</time><div class="corps"><h3>${surligner(e.titre)}</h3><p>${surligner(extrait(e))}</p></div><span class="ciel" role="img" aria-label="${NIVEAUX[e.gravite].nom}">${svgMeteo(e.gravite, 30)}</span></a></li>`;
+    const [debut, bout] = etat.choix
+      ? ["<label>", `<input type="checkbox" data-id="${e.id}"${etat.choix.has(e.id) ? " checked" : ""}></label>`]
+      : [`<a href="#/e/${e.id}">`, `<span class="ciel" role="img" aria-label="${NIVEAUX[e.gravite].nom}">${svgMeteo(e.gravite, 30)}</span></a>`];
+    r += `<li>${debut}<time datetime="${e.date}"><b>${enDate(e.date).getDate()}</b>${jourCourt(e.date)}</time><div class="corps"><h3>${surligner(e.titre)}</h3><p>${surligner(extrait(e))}</p></div>${bout}</li>`;
   }
   $("#liste").innerHTML = `${r}</ol>`;
+  if (!etat.choix) {
+    // Avec un filtre actif (un élève, une période), tout ce qui est affiché est déjà coché.
+    $("#choisir").onclick = () => { etat.choix = new Set(actif ? l.map((e) => e.id) : []); lister(); };
+    return;
+  }
+  direChoix(l);
+  $("#tous").onclick = () => {
+    const tout = l.every((e) => etat.choix.has(e.id));
+    for (const e of l) etat.choix[tout ? "delete" : "add"](e.id);
+    lister();
+  };
+}
+
+/** Export groupé : compte des événements cochés, y compris ceux que le filtre cache. */
+function direChoix(affiches) {
+  const n = etat.choix.size;
+  $("#liste").onchange = (e) => { const { id } = e.target.dataset; if (!etat.choix.delete(id)) etat.choix.add(id); direChoix(affiches); };
+  $("#continuer").textContent = n ? `Continuer avec ${n}` : "Continuer";
+  $("#continuer").disabled = !n;
+  if ($("#tous")) $("#tous").textContent = affiches.every((e) => etat.choix.has(e.id)) ? "Tout décocher" : "Tout cocher";
 }
 
 function choisirPeriode() {
@@ -177,12 +211,14 @@ function ecranEvenement(id) {
     $("#oui", d).onclick = () => fermer(true);
     if (!(await ferme)) return;
     await db.effacer(id);
+    etat.choix?.delete(id);
+    await db.regler(BROUILLON); // un bilan en attente pourrait contenir cet événement
     etat.evenements = etat.evenements.filter((x) => x.id !== id);
     remplacer("/");
     annoncer("Événement supprimé", { nom: "Annuler", faire: async () => { await enregistrer(e); router(); } });
   };
   $("#exporter").onclick = async () => {
-    if (e.synthese?.trim()) return (await import("./export.js")).ecranExport(e);
+    if (e.synthese?.trim()) return (await import("./export.js")).ecranExport({ jour: e.date, quand: maj(longue(e.date)), titre: e.titre, sections: [{ titre: "Description de l'incident", texte: e.synthese, fixe: true }] });
     const { d, fermer } = feuille("Il manque la description", `<p>Le document exporté contient seulement la description. Faites-la rédiger à partir de votre récit, ou écrivez-la vous-même.</p><div class="actions"><button type="button" class="second" data-ferme>Plus tard</button><button type="button" class="premier" id="aj">Ajouter la description</button></div>`);
     $("#aj", d).onclick = () => { fermer(); aller(`/e/${id}/modifier`); };
   };
@@ -203,6 +239,7 @@ export function router() {
     if (h === "/nouveau") await ecranSaisie();
     else if (m) await (m[2] ? ecranSaisie(m[1]) : ecranEvenement(m[1]));
     else if (h === "/reglages") ecranReglages();
+    else if (h === "/bilan") await ecranBilan();
     else ecranAccueil();
     scrollTo(0, h === "/" ? defilement : 0);
   };

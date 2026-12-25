@@ -10,7 +10,7 @@ import { $, vue, ech, I, annoncer, feuille, nbMots, etat, regler, aller, enregis
 import { remplacer, router } from "./app.js";
 
 const MAX_MOTS_TITRE = 250;
-const grandir = (t) => {
+export const grandir = (t) => {
   if (CSS.supports("field-sizing", "content")) return;
   t.style.height = "auto";
   t.style.height = `${t.scrollHeight + 3}px`;
@@ -168,7 +168,7 @@ export async function ecranSaisie(id) {
       annoncer(perdus.length ? `À vérifier, absent de la description : ${perdus.join(", ")}.` : "Description rédigée. Relisez avant d'enregistrer.");
     } catch (e) {
       console.error(e);
-      echec(e);
+      if (b.isConnected) echec(e, "La description n'a pas été rédigée", () => $("#relire")?.click());
     } finally {
       occupe = false;
       X.readOnly = S.readOnly = false;
@@ -225,13 +225,13 @@ export async function ecranSaisie(id) {
 }
 
 /** Dit pourquoi l'IA n'a pas répondu. Le détail sert à demander de l'aide. */
-function echec(e) {
+export function echec(e, titre, reessayer) {
   const connu = e instanceof ErreurIA, detail = connu ? e.detail : `${e.name} : ${e.message}`;
-  const { d, fermer } = feuille("La description n'a pas été rédigée", `<p>${ech(connu ? e.message : "Un problème est survenu dans l'application.")} Votre texte est gardé.</p>${detail ? `<p class="note">Détail technique : ${ech(detail)}</p>` : ""}<div class="actions"><button type="button" class="second" data-ferme>Fermer</button><button type="button" class="premier" id="encore">${e.definitif ? "Ouvrir les réglages" : "Réessayer"}</button></div>`);
-  $("#encore", d).onclick = () => { fermer(); if (e.definitif) aller("/reglages"); else $("#relire")?.click(); };
+  const { d, fermer } = feuille(titre, `<p>${ech(connu ? e.message : "Un problème est survenu dans l'application.")} Votre texte est gardé.</p>${detail ? `<p class="note">Détail technique : ${ech(detail)}</p>` : ""}<div class="actions"><button type="button" class="second" data-ferme>Fermer</button><button type="button" class="premier" id="encore">${e.definitif ? "Ouvrir les réglages" : "Réessayer"}</button></div>`);
+  $("#encore", d).onclick = () => { fermer(); if (e.definitif) aller("/reglages"); else reessayer(); };
 }
 
-function expliquerIA() {
+export function expliquerIA() {
   const { d, fermer } = feuille("Activer la rédaction", `<p>Pour reformuler clairement votre récit, l'application interroge une IA en ligne. C'est gratuit avec Groq : il faut créer une clé personnelle, une seule fois.</p><p>Avant l'envoi, chaque nom est remplacé par un code. La correspondance reste sur cet appareil.</p><div class="actions"><button type="button" class="second" data-ferme>Plus tard</button><button type="button" class="premier" id="r">Ouvrir les réglages</button></div>`);
   $("#r", d).onclick = () => { fermer(); aller("/reglages"); };
 }
@@ -240,7 +240,7 @@ function expliquerIA() {
 async function preparerEnvoi(source) {
   const [{ choisirNoms, reperer }, { masquer }] = await Promise.all([import("./apercu.js"), import("./noms.js")]);
   if (etat.rg.apercu === false) return masquer(reperer(source));
-  const blocs = await choisirNoms([source], { titre: "Avant l'envoi à l'IA", aide: "Les mots surlignés seront remplacés par des codes.", bouton: (n) => (n ? "Cacher et envoyer" : "Envoyer") });
+  const blocs = await choisirNoms([source], { titre: "Avant l'envoi à l'IA", aide: "Les mots surlignés seront remplacés par des codes. Touchez un mot pour le cacher ou le montrer.", retenir: true, bouton: (n) => (n ? "Cacher et envoyer" : "Envoyer") });
   return blocs && masquer(blocs[0]);
 }
 

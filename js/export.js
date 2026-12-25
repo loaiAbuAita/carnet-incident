@@ -1,4 +1,4 @@
-// Export d'un événement : PDF ou Word, avec les noms complets ou abrégés.
+// Export d'un document (un événement ou un bilan) : PDF ou Word, avec les noms complets ou abrégés.
 import { $, feuille, annoncer, etat, regler, ech } from "./commun.js";
 import { choisirNoms } from "./apercu.js";
 import { abreger } from "./noms.js";
@@ -20,7 +20,8 @@ export async function remettre(fichier) {
   return "telecharge";
 }
 
-export function ecranExport(e) {
+/** doc : { jour, quand, titre, sections: [{ quand, titre, texte, fixe }] }. « fixe » : intitulé sans nom à abréger. */
+export function ecranExport(doc, fini) {
   const choix = { format: etat.rg.format ?? "pdf", noms: etat.rg.nomsExport ?? "complets" };
   const option = (groupe, valeur, titre, note) => `<label><input type="radio" name="${groupe}" value="${valeur}"${choix[groupe] === valeur ? " checked" : ""}><span><b>${titre}</b>${note}</span></label>`;
   const { d, fermer } = feuille("Exporter", `
@@ -36,15 +37,15 @@ export function ecranExport(e) {
     $("#n", d).textContent = "";
     try {
       if (!pret) {
-        let v = e;
+        const v = { ...doc, sections: doc.sections.map((s) => ({ ...s })) };
         if (choix.noms === "abreges") {
-          const blocs = await choisirNoms([e.titre, e.synthese], { titre: "Noms à abréger", aide: "Les mots surlignés seront réduits à leurs premières lettres.", bouton: () => "Continuer" });
+          const champs = [[v, "titre"], ...v.sections.flatMap((s) => [...(s.fixe ? [] : [[s, "titre"]]), [s, "texte"]])];
+          const blocs = await choisirNoms(champs.map(([o, k]) => o[k]), { titre: "Noms à abréger", aide: "Les mots surlignés seront réduits à leurs premières lettres. Touchez un nom pour le laisser en entier.", bouton: () => "Continuer" });
           if (!blocs) return;
-          const [titre, synthese] = abreger(blocs);
-          v = { ...e, titre, synthese };
+          abreger(blocs).forEach((t, i) => { const [o, k] = champs[i]; o[k] = t; });
         }
         go.textContent = "Préparation…";
-        pret = choix.format === "word" ? await (await import("./word.js")).wordEvenement(v, etat.rg.etablissement) : await (await import("./pdf.js")).pdfEvenement(v, etat.rg.etablissement);
+        pret = choix.format === "word" ? await (await import("./word.js")).wordDocument(v, etat.rg.etablissement) : await (await import("./pdf.js")).pdfDocument(v, etat.rg.etablissement);
         await regler("format", choix.format);
         await regler("nomsExport", choix.noms);
       }
@@ -53,6 +54,7 @@ export function ecranExport(e) {
       go.textContent = "Exporter";
       if (r === "annule") return;
       fermer();
+      fini?.();
       if (r === "telecharge") annoncer(`${choix.format === "word" ? "Document Word" : "PDF"} téléchargé`);
     } catch (x) { console.error(x); pret = null; go.textContent = "Exporter"; $("#n", d).textContent = "Le fichier n'a pas pu être créé. Réessayez."; }
     finally { go.disabled = false; }

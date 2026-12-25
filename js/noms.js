@@ -81,6 +81,12 @@ export function masquer(morceaux) {
   return { texte, table };
 }
 
+/** Masque plusieurs textes avec une seule table : un nom garde le même code partout. */
+export function masquerTous(blocs) {
+  const { texte, table } = masquer(blocs.flatMap((b, i) => (i ? [{ t: "\u0000" }, ...b] : b)));
+  return { textes: texte.split("\u0000"), table };
+}
+
 /** Remet les vrais noms à la place des codes. */
 export function demasquer(texte, table) {
   return texte

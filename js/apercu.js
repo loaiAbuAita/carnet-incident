@@ -7,9 +7,9 @@ export const carnet = () => new Set((etat.rg.noms ?? []).flatMap((x) => [N.norme
 export const reperer = (texte) => N.analyser(texte, { carnet: carnet(), jamais: new Set(etat.rg.jamais ?? []) });
 
 /** textes : une ou plusieurs chaînes. Renvoie leurs morceaux après les choix, ou null si on renonce. */
-export async function choisirNoms(textes, { titre, aide, bouton }) {
+export async function choisirNoms(textes, { titre, aide, bouton, retenir = false }) {
   let blocs = textes.map(reperer);
-  const { d, fermer, ferme } = feuille(titre, `<p class="aide">${aide} Touchez un mot pour le cacher ou le montrer.</p><div id="sugg"></div><div class="apercu" id="ap"></div><div class="actions"><button type="button" class="second" data-ferme>Annuler</button><button type="button" class="premier" id="go"></button></div>`);
+  const { d, fermer, ferme } = feuille(titre, `<p class="aide">${aide}</p><div id="sugg"></div><div class="apercu" id="ap"></div><div class="actions"><button type="button" class="second" data-ferme>Annuler</button><button type="button" class="premier" id="go"></button></div>`);
   let proches = [];
   function dessiner() {
     $("#ap", d).innerHTML = blocs.map((m, b) => m.map((x, i) => (x.mot ? `<button type="button" data-b="${b}" data-i="${i}" class="${x.masque ? "cache" : ""}" aria-pressed="${!!x.masque}">${ech(x.t)}</button>` : ech(x.t))).join("")).filter(Boolean).join("\n\n");
@@ -29,8 +29,9 @@ export async function choisirNoms(textes, { titre, aide, bouton }) {
     if (!x) return;
     const n = N.norme(x.t), cache = !x.masque;
     changer((y) => (y.mot && N.norme(y.t) === n ? { ...y, masque: cache } : y));
-    // L'application retient ce choix pour les prochaines fois.
-    if (x.sorte === "NOM") {
+    // Avant l'IA, le choix est retenu pour les prochaines fois. Pas à l'export : laisser un nom en entier
+    // dans un document ne doit jamais l'enlever de la protection.
+    if (retenir && x.sorte === "NOM") {
       const jamais = new Set(etat.rg.jamais ?? []);
       if (cache) { jamais.delete(n); if (!carnet().has(n)) regler("noms", [...(etat.rg.noms ?? []), maj(x.t)]); }
       else { jamais.add(n); regler("noms", (etat.rg.noms ?? []).filter((y) => N.norme(y) !== n)); }
